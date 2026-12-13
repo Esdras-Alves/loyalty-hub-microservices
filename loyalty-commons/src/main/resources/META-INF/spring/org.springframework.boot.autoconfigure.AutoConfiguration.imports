@@ -1,0 +1,3 @@
+com.loyaltyhub.commons.messaging.LoyaltyMessagingAutoConfiguration
+com.loyaltyhub.commons.persistence.LoyaltyPersistenceAutoConfiguration
+com.loyaltyhub.commons.web.LoyaltyWebAutoConfiguration

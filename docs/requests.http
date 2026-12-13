@@ -1,0 +1,72 @@
+### Roteiro de demonstração do Loyalty Hub
+### Execute no IntelliJ (HTTP Client) ou no VS Code (extensão REST Client), na ordem.
+
+@accrual = http://localhost:8081
+@ledger = http://localhost:8082
+@rewards = http://localhost:8083
+@notification = http://localhost:8084
+
+### 1. Parceiros e suas regras de acúmulo
+GET {{accrual}}/api/v1/partners
+
+### 2. Ana compra R$ 1.500 na Sky Airlines -> 3.000 pontos
+POST {{accrual}}/api/v1/purchases
+Content-Type: application/json
+X-Correlation-Id: demo-ana-compra-1
+
+{
+  "partnerId": "sky-airlines",
+  "externalId": "order-1001",
+  "customerId": "ana",
+  "amount": 1500.00,
+  "currency": "BRL"
+}
+
+### 3. Reenvio da mesma compra (timeout no parceiro): 200 com a compra original, sem pontos em dobro
+POST {{accrual}}/api/v1/purchases
+Content-Type: application/json
+
+{
+  "partnerId": "sky-airlines",
+  "externalId": "order-1001",
+  "customerId": "ana",
+  "amount": 1500.00,
+  "currency": "BRL"
+}
+
+### 4. Saldo e pontos a vencer
+GET {{ledger}}/api/v1/accounts/ana
+
+### 5. Extrato
+GET {{ledger}}/api/v1/accounts/ana/entries
+
+### 6. Catálogo (copie o id de uma recompensa)
+GET {{rewards}}/api/v1/rewards
+
+### 7. Resgate (troque o rewardId)
+POST {{rewards}}/api/v1/redemptions
+Content-Type: application/json
+X-Correlation-Id: demo-ana-resgate-1
+
+{
+  "customerId": "ana",
+  "rewardId": "COLE_AQUI_O_ID"
+}
+
+### 8. Status dos resgates (PENDING -> CONFIRMED ou REJECTED)
+GET {{rewards}}/api/v1/redemptions?customerId=ana
+
+### 9. Notificações enviadas
+GET {{notification}}/api/v1/notifications?customerId=ana
+
+### 10. Erro de validação (Problem Details)
+POST {{accrual}}/api/v1/purchases
+Content-Type: application/json
+
+{
+  "partnerId": "",
+  "externalId": "x",
+  "customerId": "ana",
+  "amount": -10,
+  "currency": "reais"
+}

@@ -1,0 +1,112 @@
+name: loyalty-hub
+
+x-service-env: &service-env
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: loyalty
+  RABBITMQ_PASSWORD: loyalty
+
+x-service-depends: &service-depends
+  mongo:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+
+x-healthcheck: &service-healthcheck
+  test: ["CMD-SHELL", "wget -qO- http://localhost:$${SERVER_PORT}/actuator/health/readiness | grep -q UP"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 30s
+
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Inicializa o replica set (necessário para transações) na primeira execução.
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: loyalty
+      RABBITMQ_DEFAULT_PASS: loyalty
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  accrual-service:
+    build:
+      context: .
+      args:
+        SERVICE: accrual-service
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8081
+      MONGODB_URI: mongodb://mongo:27017/loyalty_accrual?directConnection=true
+    ports:
+      - "8081:8081"
+    depends_on: *service-depends
+    healthcheck: *service-healthcheck
+
+  ledger-service:
+    build:
+      context: .
+      args:
+        SERVICE: ledger-service
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8082
+      MONGODB_URI: mongodb://mongo:27017/loyalty_ledger?directConnection=true
+    ports:
+      - "8082:8082"
+    depends_on: *service-depends
+    healthcheck: *service-healthcheck
+
+  rewards-service:
+    build:
+      context: .
+      args:
+        SERVICE: rewards-service
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8083
+      MONGODB_URI: mongodb://mongo:27017/loyalty_rewards?directConnection=true
+    ports:
+      - "8083:8083"
+    depends_on: *service-depends
+    healthcheck: *service-healthcheck
+
+  notification-service:
+    build:
+      context: .
+      args:
+        SERVICE: notification-service
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8084
+      MONGODB_URI: mongodb://mongo:27017/loyalty_notification?directConnection=true
+    ports:
+      - "8084:8084"
+    depends_on: *service-depends
+    healthcheck: *service-healthcheck
+
+volumes:
+  mongo-data:
+  rabbitmq-data:
