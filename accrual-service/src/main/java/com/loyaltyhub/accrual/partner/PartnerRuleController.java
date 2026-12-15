@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -42,6 +43,7 @@ public class PartnerRuleController {
     }
 
     @PutMapping("/{partnerId}")
+    @PreAuthorize("hasRole('admin')")
     @Operation(summary = "Cria ou atualiza a regra de um parceiro")
     public PartnerRule upsert(@PathVariable String partnerId, @Valid @RequestBody PartnerRuleRequest request) {
         PartnerRule rule = repository.findById(partnerId)

@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,6 +34,7 @@ public class RedemptionController {
     }
 
     @PostMapping
+    @PreAuthorize("@access.isSelfOrAdmin(#request.customerId())")
     @Operation(summary = "Solicita um resgate",
             description = "Processamento assíncrono: responde 202 com status PENDING. Consulte o Location para o resultado.")
     public ResponseEntity<RedemptionResponse> request(@Valid @RequestBody RedemptionRequest request) {
@@ -42,12 +45,14 @@ public class RedemptionController {
     }
 
     @GetMapping("/{id}")
+    @PostAuthorize("@access.isSelfOrAdmin(returnObject.customerId())")
     @Operation(summary = "Consulta o status de um resgate")
     public RedemptionResponse get(@PathVariable String id) {
         return RedemptionResponse.from(service.find(id));
     }
 
     @GetMapping
+    @PreAuthorize("@access.isSelfOrAdmin(#customerId)")
     @Operation(summary = "Lista os resgates de um cliente")
     public PageResponse<RedemptionResponse> listByCustomer(@RequestParam String customerId,
                                                            @RequestParam(defaultValue = "0") @Min(0) int page,

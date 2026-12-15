@@ -13,6 +13,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,8 +39,10 @@ public class PurchaseController {
     }
 
     @PostMapping
+    @PreAuthorize("@access.canActAsPartner(#request.partnerId())")
     @Operation(summary = "Registra uma compra (idempotente por partnerId + externalId)",
-            description = "Retorna 201 na primeira chamada e 200 com a compra original em reenvios.")
+            description = "Retorna 201 na primeira chamada e 200 com a compra original em reenvios. "
+                    + "Um parceiro só registra compras com o próprio partnerId (claim partner_id).")
     public ResponseEntity<PurchaseResponse> register(@Valid @RequestBody RegisterPurchaseRequest request) {
         var result = service.register(new RegisterPurchaseCommand(request.partnerId(), request.externalId(),
                 request.customerId(), request.amount(), request.currency()));
@@ -52,12 +56,14 @@ public class PurchaseController {
     }
 
     @GetMapping("/{id}")
+    @PostAuthorize("@access.isSelfOrAdmin(returnObject.customerId()) or @access.canActAsPartner(returnObject.partnerId())")
     @Operation(summary = "Consulta uma compra")
     public PurchaseResponse get(@PathVariable String id) {
         return PurchaseResponse.from(service.get(id));
     }
 
     @GetMapping
+    @PreAuthorize("@access.isSelfOrAdmin(#customerId)")
     @Operation(summary = "Lista as compras de um cliente")
     public PageResponse<PurchaseResponse> listByCustomer(@RequestParam String customerId,
                                                          @RequestParam(defaultValue = "0") @Min(0) int page,

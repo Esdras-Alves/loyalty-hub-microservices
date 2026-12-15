@@ -1,0 +1,102 @@
+{
+  "realm": "loyalty",
+  "displayName": "Loyalty Hub",
+  "enabled": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "customer", "description": "Cliente do programa de fidelidade" },
+      { "name": "partner", "description": "Parceiro que registra compras" },
+      { "name": "admin", "description": "Operação do programa (catálogo, regras, suporte)" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "loyalty-web",
+      "name": "Loyalty Hub Web (micro-frontends)",
+      "description": "Cliente público com Authorization Code + PKCE. Password grant habilitado apenas para demonstração local.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*", "http://localhost:5174/*", "http://localhost:5175/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "partner-sky-airlines",
+      "name": "Integração Sky Airlines",
+      "description": "Integração máquina a máquina (client credentials) do parceiro Sky Airlines.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "sky-airlines-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "partner_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "partner_id",
+            "claim.value": "sky-airlines",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ana",
+      "email": "ana@loyaltyhub.dev",
+      "firstName": "Ana",
+      "lastName": "Souza",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "ana123", "temporary": false }],
+      "realmRoles": ["customer"]
+    },
+    {
+      "username": "bia",
+      "email": "bia@loyaltyhub.dev",
+      "firstName": "Bia",
+      "lastName": "Lima",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "bia123", "temporary": false }],
+      "realmRoles": ["customer"]
+    },
+    {
+      "username": "admin",
+      "email": "admin@loyaltyhub.dev",
+      "firstName": "Operação",
+      "lastName": "Loyalty",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["admin"]
+    },
+    {
+      "username": "service-account-partner-sky-airlines",
+      "enabled": true,
+      "serviceAccountClientId": "partner-sky-airlines",
+      "realmRoles": ["partner"]
+    }
+  ]
+}

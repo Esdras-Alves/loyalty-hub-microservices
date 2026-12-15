@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,6 +24,7 @@ public class NotificationController {
     }
 
     @GetMapping
+    @PreAuthorize("@access.isSelfOrAdmin(#customerId)")
     @Operation(summary = "Lista as notificações de um cliente")
     public PageResponse<Notification> list(@RequestParam String customerId,
                                            @RequestParam(defaultValue = "0") @Min(0) int page,

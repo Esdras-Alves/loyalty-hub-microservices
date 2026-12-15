@@ -9,7 +9,6 @@ import com.loyaltyhub.ledger.account.AccountRepository;
 import com.loyaltyhub.ledger.entry.LedgerService;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
-import org.springframework.amqp.core.AnonymousQueue;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
@@ -24,6 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.UUID;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,7 +58,9 @@ class LedgerIntegrationTest {
 
     @Test
     void creditsOnceDebitsAndExpiresPoints() {
-        Queue probe = new AnonymousQueue();
+        // Sem auto-delete: receive() com timeout cria e cancela um consumidor temporário,
+        // o que apagaria uma fila auto-delete. O container é descartado no fim do teste.
+        Queue probe = new Queue("test.probe." + UUID.randomUUID(), false, false, false);
         amqpAdmin.declareQueue(probe);
         amqpAdmin.declareBinding(BindingBuilder.bind(probe).to(loyaltyEventsExchange).with("points.#"));
 

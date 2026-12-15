@@ -16,6 +16,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.containers.RabbitMQContainer;
@@ -26,6 +28,7 @@ import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,7 +81,7 @@ class RewardsIntegrationTest {
         assertThat(rewards.findById(reward.getId()).orElseThrow().getStock()).isZero();
 
         // Com estoque zerado, um segundo resgate é recusado na hora
-        mvc.perform(post("/api/v1/redemptions").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/redemptions").with(customer("caio")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"customerId\":\"caio\",\"rewardId\":\"%s\"}".formatted(reward.getId())))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("OUT_OF_STOCK"));
@@ -91,13 +94,18 @@ class RewardsIntegrationTest {
     }
 
     private String requestRedemption(String customerId, String rewardId) throws Exception {
-        String response = mvc.perform(post("/api/v1/redemptions").contentType(MediaType.APPLICATION_JSON)
+        String response = mvc.perform(post("/api/v1/redemptions").with(customer(customerId)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"customerId\":\"%s\",\"rewardId\":\"%s\"}".formatted(customerId, rewardId)))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(response);
         return json.get("id").asText();
+    }
+
+    private static JwtRequestPostProcessor customer(String username) {
+        return jwt().jwt(token -> token.claim("preferred_username", username))
+                .authorities(new SimpleGrantedAuthority("ROLE_customer"));
     }
 
     private void awaitStatus(String redemptionId, RedemptionStatus expected) {

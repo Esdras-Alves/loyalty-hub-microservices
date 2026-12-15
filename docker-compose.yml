@@ -1,9 +1,16 @@
 name: loyalty-hub
 
+# JVMs enxutas: o ambiente completo (9 containers) cabe em ~2 GB de memória do Docker.
+x-java-opts: &java-opts "-Xmx192m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+
 x-service-env: &service-env
+  JAVA_OPTS: *java-opts
   RABBITMQ_HOST: rabbitmq
   RABBITMQ_USER: loyalty
   RABBITMQ_PASSWORD: loyalty
+  # O "iss" dos tokens é a URL pública do Keycloak; as chaves são buscadas pela rede interna.
+  OAUTH2_ISSUER_URI: http://localhost:8180/realms/loyalty
+  OAUTH2_JWK_SET_URI: http://keycloak:8080/realms/loyalty/protocol/openid-connect/certs
 
 x-service-depends: &service-depends
   mongo:
@@ -19,6 +26,7 @@ x-healthcheck: &service-healthcheck
   start_period: 30s
 
 services:
+  # ---------- Infraestrutura ----------
   mongo:
     image: mongo:7.0
     command: ["--replSet", "rs0", "--bind_ip_all"]
@@ -51,6 +59,73 @@ services:
       timeout: 10s
       retries: 20
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-XX:InitialRAMPercentage=5 -Xmx384m"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # ---------- Borda ----------
+  api-gateway:
+    build:
+      context: .
+      args:
+        SERVICE: api-gateway
+    environment:
+      JAVA_OPTS: *java-opts
+      SERVER_PORT: 8080
+      OAUTH2_ISSUER_URI: http://localhost:8180/realms/loyalty
+      OAUTH2_JWK_SET_URI: http://keycloak:8080/realms/loyalty/protocol/openid-connect/certs
+      ACCRUAL_URL: http://accrual-service:8081
+      LEDGER_URL: http://ledger-service:8082
+      REWARDS_URL: http://rewards-service:8083
+      NOTIFICATION_URL: http://notification-service:8084
+      BFF_URL: http://bff:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck: *service-healthcheck
+
+  bff:
+    build:
+      context: ./bff
+    environment:
+      PORT: 3000
+      OAUTH2_ISSUER_URI: http://localhost:8180/realms/loyalty
+      OAUTH2_JWK_SET_URI: http://keycloak:8080/realms/loyalty/protocol/openid-connect/certs
+      ACCRUAL_URL: http://accrual-service:8081
+      LEDGER_URL: http://ledger-service:8082
+      REWARDS_URL: http://rewards-service:8083
+      NOTIFICATION_URL: http://notification-service:8084
+    ports:
+      - "3000:3000"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  # ---------- Microsserviços ----------
   accrual-service:
     build:
       context: .

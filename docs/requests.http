@@ -1,71 +1,97 @@
-### Roteiro de demonstração do Loyalty Hub
-### Execute no IntelliJ (HTTP Client) ou no VS Code (extensão REST Client), na ordem.
+### Roteiro de demonstração do Loyalty Hub (fase 2: com autenticação)
+### Feito para o VS Code com a extensão REST Client: execute na ordem.
+### Tudo passa pelo API Gateway (porta 8080).
 
-@accrual = http://localhost:8081
-@ledger = http://localhost:8082
-@rewards = http://localhost:8083
-@notification = http://localhost:8084
+@gateway = http://localhost:8080
+@keycloak = http://localhost:8180/realms/loyalty/protocol/openid-connect/token
 
-### 1. Parceiros e suas regras de acúmulo
-GET {{accrual}}/api/v1/partners
+### 1. Login da Ana (cliente)
+# @name ana
+POST {{keycloak}}
+Content-Type: application/x-www-form-urlencoded
 
-### 2. Ana compra R$ 1.500 na Sky Airlines -> 3.000 pontos
-POST {{accrual}}/api/v1/purchases
+grant_type=password&client_id=loyalty-web&username=ana&password=ana123
+
+### 2. Token da integração da Sky Airlines (parceiro, client credentials)
+# @name sky
+POST {{keycloak}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&client_id=partner-sky-airlines&client_secret=sky-airlines-dev-secret
+
+###
+@anaToken = {{ana.response.body.access_token}}
+@skyToken = {{sky.response.body.access_token}}
+
+### 3. Sem token: 401 já no gateway
+GET {{gateway}}/bff/me/dashboard
+
+### 4. Regra de acúmulo do parceiro
+GET {{gateway}}/bff/partner/rule
+Authorization: Bearer {{skyToken}}
+
+### 5. A Sky Airlines registra uma compra de R$ 1.500 da Ana -> 3.000 pontos
+POST {{gateway}}/bff/partner/purchases
+Authorization: Bearer {{skyToken}}
 Content-Type: application/json
 X-Correlation-Id: demo-ana-compra-1
 
 {
-  "partnerId": "sky-airlines",
   "externalId": "order-1001",
   "customerId": "ana",
   "amount": 1500.00,
   "currency": "BRL"
 }
 
-### 3. Reenvio da mesma compra (timeout no parceiro): 200 com a compra original, sem pontos em dobro
-POST {{accrual}}/api/v1/purchases
-Content-Type: application/json
+### 6. Tela inicial da Ana (BFF agrega ledger, rewards e notification)
+GET {{gateway}}/bff/me/dashboard
+Authorization: Bearer {{anaToken}}
 
-{
-  "partnerId": "sky-airlines",
-  "externalId": "order-1001",
-  "customerId": "ana",
-  "amount": 1500.00,
-  "currency": "BRL"
-}
+### 7. Vitrine pública (sem token)
+GET {{gateway}}/bff/catalog
 
-### 4. Saldo e pontos a vencer
-GET {{ledger}}/api/v1/accounts/ana
+### 8. Vitrine personalizada (affordable / missingPoints)
+# @name catalog
+GET {{gateway}}/bff/catalog
+Authorization: Bearer {{anaToken}}
 
-### 5. Extrato
-GET {{ledger}}/api/v1/accounts/ana/entries
-
-### 6. Catálogo (copie o id de uma recompensa)
-GET {{rewards}}/api/v1/rewards
-
-### 7. Resgate (troque o rewardId)
-POST {{rewards}}/api/v1/redemptions
+### 9. Resgate do primeiro item da vitrine
+POST {{gateway}}/bff/redemptions
+Authorization: Bearer {{anaToken}}
 Content-Type: application/json
 X-Correlation-Id: demo-ana-resgate-1
 
 {
-  "customerId": "ana",
-  "rewardId": "COLE_AQUI_O_ID"
+  "rewardId": "{{catalog.response.body.items[0].id}}"
 }
 
-### 8. Status dos resgates (PENDING -> CONFIRMED ou REJECTED)
-GET {{rewards}}/api/v1/redemptions?customerId=ana
+### 10. Acompanhar resgates (PENDING -> CONFIRMED)
+GET {{gateway}}/bff/redemptions
+Authorization: Bearer {{anaToken}}
 
-### 9. Notificações enviadas
-GET {{notification}}/api/v1/notifications?customerId=ana
+### 11. Ana tentando ver o saldo da Bia: 403 (regra de dono do recurso no ledger)
+GET {{gateway}}/api/v1/accounts/bia
+Authorization: Bearer {{anaToken}}
 
-### 10. Erro de validação (Problem Details)
-POST {{accrual}}/api/v1/purchases
+### 12. Ana tentando registrar compra (só parceiros): 403
+POST {{gateway}}/bff/partner/purchases
+Authorization: Bearer {{anaToken}}
 Content-Type: application/json
 
 {
-  "partnerId": "",
-  "externalId": "x",
+  "externalId": "fraude-1",
+  "customerId": "ana",
+  "amount": 99999.00,
+  "currency": "BRL"
+}
+
+### 13. Validação de payload no BFF: 400
+POST {{gateway}}/bff/partner/purchases
+Authorization: Bearer {{skyToken}}
+Content-Type: application/json
+
+{
+  "externalId": "",
   "customerId": "ana",
   "amount": -10,
   "currency": "reais"

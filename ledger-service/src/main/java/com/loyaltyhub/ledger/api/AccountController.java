@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,12 +30,14 @@ public class AccountController {
     }
 
     @GetMapping("/{customerId}")
+    @PreAuthorize("@access.isSelfOrAdmin(#customerId)")
     @Operation(summary = "Saldo do cliente e pontos que vencem nos próximos 30 dias")
     public LedgerService.AccountSummary summary(@PathVariable String customerId) {
         return ledgerService.summary(customerId, Instant.now());
     }
 
     @GetMapping("/{customerId}/entries")
+    @PreAuthorize("@access.isSelfOrAdmin(#customerId)")
     @Operation(summary = "Extrato do cliente, do lançamento mais recente para o mais antigo")
     public PageResponse<EntryResponse> statement(@PathVariable String customerId,
                                                  @RequestParam(defaultValue = "0") @Min(0) int page,

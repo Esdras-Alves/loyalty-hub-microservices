@@ -8,6 +8,13 @@ spring:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/loyalty_accrual?directConnection=true}
       auto-index-creation: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Chaves buscadas pela rede interna; o "iss" do token continua sendo a URL pública do Keycloak.
+          issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:8180/realms/loyalty}
+          jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:8180/realms/loyalty/protocol/openid-connect/certs}
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}

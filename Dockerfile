@@ -10,6 +10,7 @@ COPY accrual-service/pom.xml accrual-service/
 COPY ledger-service/pom.xml ledger-service/
 COPY rewards-service/pom.xml rewards-service/
 COPY notification-service/pom.xml notification-service/
+COPY api-gateway/pom.xml api-gateway/
 RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline -DskipTests || true
 
 COPY . .
