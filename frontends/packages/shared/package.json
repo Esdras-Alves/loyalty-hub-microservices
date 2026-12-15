@@ -1,0 +1,12 @@
+{
+  "name": "@loyalty/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./styles.css": "./src/styles.css"
+  }
+}

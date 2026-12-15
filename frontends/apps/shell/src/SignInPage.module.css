@@ -1,0 +1,56 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 1.25rem;
+  background: var(--lh-brand);
+}
+
+.ticket {
+  width: min(560px, 100%);
+}
+
+.body,
+.stub {
+  padding: 2rem;
+  background: var(--lh-surface);
+}
+
+.body {
+  display: grid;
+  gap: 1rem;
+  border-radius: 20px 20px 0 0;
+}
+
+.brand {
+  color: var(--lh-brand);
+  font-weight: 800;
+}
+
+/* Canhoto destacável: os recortes mostram o fundo da página */
+.stub {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  border-top: 2px dashed var(--lh-line);
+  border-radius: 0 0 20px 20px;
+}
+
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--lh-brand);
+}
+
+.stub::before {
+  left: -12px;
+}
+
+.stub::after {
+  right: -12px;
+}

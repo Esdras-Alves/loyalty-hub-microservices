@@ -1,0 +1,91 @@
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+
+.info,
+.stub {
+  padding: 1.25rem;
+  background: var(--lh-surface);
+}
+
+.info {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  border-radius: var(--lh-radius) var(--lh-radius) 0 0;
+}
+
+.stub {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  border-top: 2px dashed var(--lh-line);
+  border-radius: 0 0 var(--lh-radius) var(--lh-radius);
+}
+
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--lh-ground);
+}
+
+.stub::before {
+  left: -9px;
+}
+
+.stub::after {
+  right: -9px;
+}
+
+.cost strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.dialog {
+  width: min(420px, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 20px;
+  color: var(--lh-ink);
+}
+
+.dialog::backdrop {
+  background: rgb(18 38 58 / 55%);
+}
+
+.dialog p {
+  margin-top: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}

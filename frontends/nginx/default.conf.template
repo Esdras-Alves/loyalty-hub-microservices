@@ -1,0 +1,44 @@
+# CORS aberto só para arquivos estáticos públicos: o shell carrega os remotos de outra origem.
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  server_tokens off;
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok";
+  }
+
+  # Configuração do ambiente, definida por variáveis do container e não no build
+  location = /config.json {
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    return 200 '{"apiUrl":"${API_URL}","auth":{"authority":"${OIDC_AUTHORITY}","clientId":"${OIDC_CLIENT_ID}"},"remotes":${REMOTES}}';
+  }
+
+  # Ponto de entrada do remoto: nome fixo, então precisa ser revalidado a cada deploy
+  location = /remoteEntry.js {
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options "nosniff" always;
+  }
+
+  # Nomes com hash: podem ficar em cache para sempre
+  location /assets/ {
+    try_files $uri =404;
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header X-Content-Type-Options "nosniff" always;
+  }
+
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  }
+}

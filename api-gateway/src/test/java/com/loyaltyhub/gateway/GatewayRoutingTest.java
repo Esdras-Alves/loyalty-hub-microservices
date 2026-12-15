@@ -148,7 +148,7 @@ class GatewayRoutingTest {
         // Cliente HTTP do JDK: simula exatamente o preflight que o navegador envia
         HttpRequest preflight = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/accounts/ana"))
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
-                .header("Origin", "http://localhost:5173")
+                .header("Origin", "http://localhost:5180")
                 .header("Access-Control-Request-Method", "GET")
                 .header("Access-Control-Request-Headers", "authorization")
                 .build();
@@ -156,7 +156,7 @@ class GatewayRoutingTest {
         HttpResponse<Void> response = HttpClient.newHttpClient().send(preflight, HttpResponse.BodyHandlers.discarding());
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:5173");
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:5180");
         assertThat(received).isEmpty();
     }
 }

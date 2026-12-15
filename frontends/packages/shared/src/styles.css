@@ -1,0 +1,183 @@
+/* Tokens e peças básicas. O shell carrega este arquivo; remotos isolados também. */
+:root {
+  color-scheme: light;
+  --lh-ink: #12263a;
+  --lh-ink-soft: #52677a;
+  --lh-brand: #0b5c6b;
+  --lh-brand-dark: #08424d;
+  --lh-points: #f5b83d;
+  --lh-ground: #edf2f4;
+  --lh-surface: #ffffff;
+  --lh-line: #d3dee3;
+  --lh-ok: #1b6e4b;
+  --lh-ok-ground: #dff2e8;
+  --lh-wait: #7a5300;
+  --lh-wait-ground: #fdf0d0;
+  --lh-bad: #a32a2a;
+  --lh-bad-ground: #fbe6e4;
+  --lh-radius: 14px;
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--lh-ink);
+  background: var(--lh-ground);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.2rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
+a {
+  color: var(--lh-brand);
+}
+
+:focus-visible {
+  outline: 3px solid var(--lh-points);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.lh-page {
+  width: min(1080px, 100%);
+  margin-inline: auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.lh-stack {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.lh-panel {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+  padding: 1.5rem;
+  background: var(--lh-surface);
+  border-radius: var(--lh-radius);
+}
+
+.lh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--lh-brand);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lh-button:hover:not(:disabled) {
+  background: var(--lh-brand-dark);
+}
+
+.lh-button:disabled {
+  background: var(--lh-ground);
+  color: var(--lh-ink-soft);
+  cursor: not-allowed;
+}
+
+.lh-button--quiet {
+  background: transparent;
+  border-color: currentColor;
+  color: inherit;
+}
+
+.lh-button--quiet:hover:not(:disabled) {
+  background: rgb(18 38 58 / 8%);
+}
+
+.lh-muted {
+  color: var(--lh-ink-soft);
+  font-size: 0.9rem;
+}
+
+.lh-notice {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--lh-radius);
+}
+
+.lh-notice code {
+  overflow-wrap: anywhere;
+}
+
+.lh-notice--error {
+  background: var(--lh-bad-ground);
+  color: var(--lh-bad);
+}
+
+.lh-notice--error .lh-muted {
+  color: inherit;
+}
+
+.lh-notice--ok {
+  background: var(--lh-ok-ground);
+  color: var(--lh-ok);
+}
+
+.lh-notice--wait {
+  background: var(--lh-wait-ground);
+  color: var(--lh-wait);
+}
+
+.lh-loading {
+  padding: 2rem 0;
+  color: var(--lh-ink-soft);
+}
+
+.lh-empty {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  color: var(--lh-ink-soft);
+}
+
+.lh-empty__title {
+  color: var(--lh-ink);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

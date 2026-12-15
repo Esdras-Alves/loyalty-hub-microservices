@@ -182,6 +182,35 @@ services:
     depends_on: *service-depends
     healthcheck: *service-healthcheck
 
+  # ---------- Micro-frontends ----------
+  web-shell:
+    build:
+      context: ./frontends
+      args:
+        APP: shell
+    environment:
+      REMOTES: >-
+        [{"name":"account","entry":"http://localhost:5181/remoteEntry.js"},
+        {"name":"partner","entry":"http://localhost:5182/remoteEntry.js"}]
+    ports:
+      - "5180:8080"
+
+  web-account:
+    build:
+      context: ./frontends
+      args:
+        APP: account
+    ports:
+      - "5181:8080"
+
+  web-partner:
+    build:
+      context: ./frontends
+      args:
+        APP: partner
+    ports:
+      - "5182:8080"
+
 volumes:
   mongo-data:
   rabbitmq-data:

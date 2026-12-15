@@ -1,0 +1,54 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--lh-line);
+}
+
+.list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.list li:last-child {
+  padding-bottom: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.amount {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.amount[data-type='CREDIT'] {
+  color: var(--lh-ok);
+  font-weight: 650;
+}
+
+.status {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.status[data-status='CONFIRMED'] {
+  color: var(--lh-ok);
+}
+
+.status[data-status='PENDING'] {
+  color: var(--lh-wait);
+}
+
+.status[data-status='REJECTED'] {
+  color: var(--lh-bad);
+}

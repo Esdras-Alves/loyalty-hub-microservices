@@ -1,0 +1,8 @@
+{
+  "apiUrl": "http://localhost:8080",
+  "auth": { "authority": "http://localhost:8180/realms/loyalty", "clientId": "loyalty-web" },
+  "remotes": [
+    { "name": "account", "entry": "http://localhost:5181/remoteEntry.js" },
+    { "name": "partner", "entry": "http://localhost:5182/remoteEntry.js" }
+  ]
+}

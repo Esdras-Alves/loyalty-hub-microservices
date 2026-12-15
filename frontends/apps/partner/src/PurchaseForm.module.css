@@ -1,0 +1,40 @@
+.form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #8195a3;
+  border-radius: 10px;
+  background: var(--lh-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--lh-bad);
+}
+
+.error {
+  color: var(--lh-bad);
+  font-size: 0.9rem;
+}
+
+.preview {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: var(--lh-ground);
+  font-variant-numeric: tabular-nums;
+}

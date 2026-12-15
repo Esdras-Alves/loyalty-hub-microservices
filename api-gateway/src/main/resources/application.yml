@@ -74,7 +74,7 @@ loyalty:
     notification-url: ${NOTIFICATION_URL:http://localhost:8084}
     bff-url: ${BFF_URL:http://localhost:3000}
   gateway:
-    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175}
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5180,http://localhost:5181,http://localhost:5182}
 
 resilience4j:
   circuitbreaker:

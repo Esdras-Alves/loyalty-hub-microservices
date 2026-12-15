@@ -9,5 +9,5 @@ import java.util.List;
  * @param allowedOrigins origens do front-end autorizadas pelo CORS (micro-frontends)
  */
 @ConfigurationProperties("loyalty.gateway")
-public record GatewayProperties(@DefaultValue("http://localhost:5173") List<String> allowedOrigins) {
+public record GatewayProperties(@DefaultValue("http://localhost:5180") List<String> allowedOrigins) {
 }

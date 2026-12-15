@@ -1,0 +1,110 @@
+/* Saldo como bilhete: o canhoto guarda a validade dos pontos */
+.ticket {
+  display: grid;
+  grid-template-columns: 1fr minmax(220px, 30%);
+  color: #fff;
+}
+
+.balance,
+.stub {
+  padding: 1.75rem;
+  background: var(--lh-brand);
+}
+
+.balance {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  border-radius: 20px 0 0 20px;
+}
+
+.points strong {
+  color: var(--lh-points);
+  font-size: clamp(2.75rem, 2rem + 4vw, 4.5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.cta {
+  margin-top: 0.75rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 10px;
+  background: var(--lh-points);
+  color: var(--lh-ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cta:hover {
+  background: #ffcb5f;
+}
+
+.stub {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0.25rem;
+  border-left: 2px dashed rgb(255 255 255 / 45%);
+  border-radius: 0 20px 20px 0;
+}
+
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  left: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--lh-ground);
+}
+
+.stub::before {
+  top: -12px;
+}
+
+.stub::after {
+  bottom: -12px;
+}
+
+.date {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .ticket {
+    grid-template-columns: 1fr;
+  }
+
+  .balance {
+    border-radius: 20px 20px 0 0;
+  }
+
+  .stub {
+    border-top: 2px dashed rgb(255 255 255 / 45%);
+    border-left: 0;
+    border-radius: 0 0 20px 20px;
+  }
+
+  .stub::before,
+  .stub::after {
+    top: -13px;
+    bottom: auto;
+    left: -12px;
+  }
+
+  .stub::after {
+    right: -12px;
+    left: auto;
+  }
+}

@@ -13,6 +13,13 @@
       { "name": "admin", "description": "Operação do programa (catálogo, regras, suporte)" }
     ]
   },
+  "groups": [
+    {
+      "name": "sky-airlines",
+      "attributes": { "partner_id": ["sky-airlines"] },
+      "realmRoles": ["partner"]
+    }
+  ],
   "clients": [
     {
       "clientId": "loyalty-web",
@@ -24,12 +31,28 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:5173/*", "http://localhost:5174/*", "http://localhost:5175/*"],
+      "redirectUris": ["http://localhost:5180/*", "http://localhost:5181/*", "http://localhost:5182/*"],
       "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*"
-      }
+        "post.logout.redirect.uris": "http://localhost:5180/*##http://localhost:5181/*##http://localhost:5182/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "partner_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "partner_id",
+            "claim.name": "partner_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "partner-sky-airlines",
@@ -62,6 +85,16 @@
     }
   ],
   "users": [
+    {
+      "username": "carla",
+      "email": "carla@skyairlines.dev",
+      "firstName": "Carla",
+      "lastName": "Mendes",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "carla123", "temporary": false }],
+      "groups": ["/sky-airlines"]
+    },
     {
       "username": "ana",
       "email": "ana@loyaltyhub.dev",
