@@ -16,6 +16,10 @@ RUN npm run build -w @loyalty/${APP}
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 ARG APP
+# Correções de segurança do Alpine posteriores à imagem base
+USER root
+RUN apk upgrade --no-cache
+USER 101
 ENV API_URL=http://localhost:8080 \
     OIDC_AUTHORITY=http://localhost:8180/realms/loyalty \
     OIDC_CLIENT_ID=loyalty-web \

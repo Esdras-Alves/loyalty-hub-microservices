@@ -1,0 +1,193 @@
+# Equivalente ao workflow do GitHub, com a entrega na AWS (ECR, EKS, S3 e CloudFront).
+# Os jobs de AWS só aparecem quando AWS_ROLE_ARN está definida nas variáveis do projeto.
+# Outras variáveis: AWS_REGION, ECR_REGISTRY, EKS_CLUSTER, WEB_BUCKET_PREFIX,
+# CLOUDFRONT_shell, CLOUDFRONT_account, CLOUDFRONT_partner, SONAR_HOST_URL e SONAR_TOKEN.
+
+stages: [verify, quality, images, deploy]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+default:
+  interruptible: true
+
+.docker:
+  services:
+    - name: docker:28-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+
+# Credenciais temporárias por OIDC: nenhuma chave da AWS fica guardada no GitLab
+.aws:
+  id_tokens:
+    AWS_TOKEN:
+      aud: https://gitlab.com
+  before_script:
+    - echo "$AWS_TOKEN" > /tmp/aws-token
+    - export AWS_WEB_IDENTITY_TOKEN_FILE=/tmp/aws-token AWS_ROLE_SESSION_NAME="gitlab-$CI_JOB_ID"
+    - apk add --no-cache aws-cli
+
+# ---------- verify ----------
+secrets:
+  stage: verify
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.29.0
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - gitleaks git . --redact --no-banner
+
+java:
+  stage: verify
+  extends: .docker
+  image: eclipse-temurin:21-jdk
+  variables:
+    TESTCONTAINERS_HOST_OVERRIDE: docker
+    MAVEN_OPTS: -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+  cache:
+    key: { files: [pom.xml] }
+    paths: [.m2/repository]
+  script:
+    - sh ./mvnw -B -ntp verify
+  artifacts:
+    expire_in: 1 day
+    when: always
+    paths: ["*/target/classes", "*/target/test-classes", "*/target/site/jacoco"]
+    reports:
+      junit: "*/target/surefire-reports/TEST-*.xml"
+
+.node:
+  stage: verify
+  image: node:24-alpine
+  cache:
+    key: { files: ["$PROJECT/package-lock.json"] }
+    paths: [.npm]
+  before_script:
+    - cd "$PROJECT"
+    - npm ci --cache ../.npm --prefer-offline
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    expire_in: 1 day
+    paths: ["$PROJECT/coverage"]
+
+bff:
+  extends: .node
+  variables: { PROJECT: bff }
+  script:
+    - npm run lint
+    - npm run format:check
+    - npm run test:cov
+    - npm run build
+    - npm audit --omit=dev --audit-level=high
+
+frontends:
+  extends: .node
+  variables: { PROJECT: frontends }
+  script:
+    - npm run lint
+    - npm run format:check
+    - npm run typecheck
+    - npm run test:cov
+    - npm run build
+    - npm audit --omit=dev --audit-level=high
+
+helm:
+  stage: verify
+  image:
+    name: alpine/helm:3.19.0
+    entrypoint: [""]
+  script:
+    - |
+      for values in local aws; do
+        helm lint deploy/helm/loyalty-hub -f "deploy/helm/loyalty-hub/values-$values.yaml" \
+          --set-file keycloak.realm=infra/keycloak/loyalty-realm.json
+      done
+
+# ---------- quality ----------
+sonar:
+  stage: quality
+  image:
+    name: sonarsource/sonar-scanner-cli:11
+    entrypoint: [""]
+  needs: [java, bff, frontends]
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - sonar-scanner
+  rules:
+    - if: $SONAR_TOKEN
+
+# ---------- images ----------
+images:
+  stage: images
+  image: docker:28-cli
+  extends: [.docker, .aws]
+  parallel:
+    matrix:
+      - IMAGE: [accrual-service, ledger-service, rewards-service, notification-service, api-gateway]
+        CONTEXT: .
+      - IMAGE: bff
+        CONTEXT: bff
+  script:
+    - aws ecr get-login-password --region "$AWS_REGION" | docker login -u AWS --password-stdin "$ECR_REGISTRY"
+    - docker build --build-arg "SERVICE=$IMAGE" -t "$ECR_REGISTRY/loyalty-hub/$IMAGE:$CI_COMMIT_SHA" "$CONTEXT"
+    - docker push "$ECR_REGISTRY/loyalty-hub/$IMAGE:$CI_COMMIT_SHA"
+  rules:
+    - if: $AWS_ROLE_ARN && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ---------- deploy ----------
+.deploy:
+  stage: deploy
+  interruptible: false
+  environment: production
+  rules:
+    - if: $AWS_ROLE_ARN && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+
+deploy-eks:
+  extends: [.aws, .deploy]
+  image:
+    name: alpine/helm:3.19.0
+    entrypoint: [""]
+  resource_group: production-eks
+  script:
+    - aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
+    # --atomic desfaz a versão se os pods não ficarem prontos
+    - >
+      helm upgrade --install loyalty deploy/helm/loyalty-hub
+      --namespace loyalty --create-namespace
+      -f deploy/helm/loyalty-hub/values-aws.yaml
+      --set image.prefix="$ECR_REGISTRY/loyalty-hub/" --set image.tag="$CI_COMMIT_SHA"
+      --atomic --timeout 10m
+
+deploy-web:
+  extends: [.aws, .deploy]
+  image: node:24-alpine
+  resource_group: production-web-$APP
+  parallel:
+    matrix:
+      - APP: [account, partner, shell]
+  script:
+    - cd frontends && npm ci && npm run build -w "@loyalty/$APP"
+    - cd "apps/$APP/dist"
+    # Mesmos endereços do values-aws.yaml
+    - |
+      remotes='[]'
+      if [ "$APP" = shell ]; then
+        remotes='[{"name":"account","entry":"https://account.loyalty.example.com/remoteEntry.js"},{"name":"partner","entry":"https://partner.loyalty.example.com/remoteEntry.js"}]'
+      fi
+      echo "{\"apiUrl\":\"https://api.loyalty.example.com\",\"auth\":{\"authority\":\"https://auth.loyalty.example.com/realms/loyalty\",\"clientId\":\"loyalty-web\"},\"remotes\":$remotes}" > config.json
+    - export BUCKET="s3://$WEB_BUCKET_PREFIX-$APP"
+    # Primeiro os arquivos com hash, depois os pontos de entrada que apontam para eles.
+    # Sem --delete: quem está com a versão anterior aberta ainda precisa dos arquivos dela.
+    - aws s3 sync assets "$BUCKET/assets" --cache-control "public,max-age=31536000,immutable"
+    - aws s3 sync . "$BUCKET" --exclude "assets/*" --cache-control "no-cache"
+    - eval "distribution=\$CLOUDFRONT_$APP"
+    - aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/index.html" "/remoteEntry.js" "/config.json"

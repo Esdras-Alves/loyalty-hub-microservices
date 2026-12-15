@@ -1,0 +1,60 @@
+{{- if .Values.web.enabled }}
+{{- range $app := list "shell" "account" "partner" }}
+{{- $name := printf "web-%s" $app }}
+{{- $ctx := dict "root" $ "name" $name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "loyalty.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $.Values.web.replicas }}
+  selector:
+    matchLabels: {{- include "loyalty.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "loyalty.labels" $ctx | nindent 8 }}
+        loyalty-hub/tier: web
+    spec:
+      {{- include "loyalty.podDefaults" $ | nindent 6 }}
+      {{- include "loyalty.spread" $ctx | nindent 6 }}
+      containers:
+        - name: nginx
+          {{- include "loyalty.image" $ctx | nindent 10 }}
+          {{- include "loyalty.containerSecurity" $ | nindent 10 }}
+            # Usuário "nginx" da imagem nginx-unprivileged
+            runAsUser: 101
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: API_URL, value: {{ $.Values.urls.api | quote }} }
+            - { name: OIDC_AUTHORITY, value: {{ $.Values.oauth2.issuer | quote }} }
+            {{- if eq $app "shell" }}
+            - name: REMOTES
+              value: {{ list (dict "name" "account" "entry" (printf "%s/remoteEntry.js" $.Values.urls.account)) (dict "name" "partner" "entry" (printf "%s/remoteEntry.js" $.Values.urls.partner)) | toJson | squote }}
+            {{- end }}
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources: {{- toYaml $.Values.web.resources | nindent 12 }}
+          volumeMounts:
+            # O entrypoint do nginx gera a configuração a partir das variáveis
+            - { name: conf, mountPath: /etc/nginx/conf.d }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: conf, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "loyalty.labels" $ctx | nindent 4 }}
+spec:
+  selector: {{- include "loyalty.selector" $ctx | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+{{- end }}
+{{- end }}

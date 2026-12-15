@@ -1,0 +1,25 @@
+# Cluster local (kind, k3d, k3s, Docker Desktop) com Ingress publicado na porta 8088.
+# Navegadores resolvem *.localhost para 127.0.0.1 sem mexer no arquivo hosts.
+image:
+  # Imagens geradas por "docker compose build" e importadas no cluster
+  prefix: loyalty-hub-
+
+urls:
+  shell: http://loyalty.localhost:8088
+  account: http://account.loyalty.localhost:8088
+  partner: http://partner.loyalty.localhost:8088
+  api: http://api.loyalty.localhost:8088
+
+oauth2:
+  issuer: http://auth.loyalty.localhost:8088/realms/loyalty
+  jwksUri: http://keycloak:8080/realms/loyalty/protocol/openid-connect/certs
+
+javaOpts: "-Xmx192m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+
+javaDefaults:
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+demoInfra:
+  enabled: true

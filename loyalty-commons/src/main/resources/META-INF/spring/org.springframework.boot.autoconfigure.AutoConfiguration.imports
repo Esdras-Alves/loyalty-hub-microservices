@@ -3,3 +3,4 @@ com.loyaltyhub.commons.persistence.LoyaltyPersistenceAutoConfiguration
 com.loyaltyhub.commons.web.LoyaltyWebAutoConfiguration
 com.loyaltyhub.commons.security.LoyaltySecurityAutoConfiguration
 com.loyaltyhub.commons.security.OpenApiSecurityConfiguration
+com.loyaltyhub.commons.observability.LoyaltyObservabilityAutoConfiguration

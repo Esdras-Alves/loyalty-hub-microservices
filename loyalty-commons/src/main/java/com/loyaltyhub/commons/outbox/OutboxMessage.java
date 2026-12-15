@@ -6,6 +6,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.Map;
 
 /**
  * Evento gravado na mesma transação da mudança de negócio (Transactional Outbox).
@@ -22,6 +23,7 @@ public class OutboxMessage {
     private String routingKey;
     private String payload;
     private String correlationId;
+    private Map<String, String> traceContext;
     private OutboxStatus status;
     private int attempts;
     private String lastError;
@@ -34,12 +36,14 @@ public class OutboxMessage {
     protected OutboxMessage() {
     }
 
-    public OutboxMessage(String eventId, String eventType, String routingKey, String payload, String correlationId) {
+    public OutboxMessage(String eventId, String eventType, String routingKey, String payload, String correlationId,
+                         Map<String, String> traceContext) {
         this.eventId = eventId;
         this.eventType = eventType;
         this.routingKey = routingKey;
         this.payload = payload;
         this.correlationId = correlationId;
+        this.traceContext = traceContext;
         this.status = OutboxStatus.PENDING;
         this.createdAt = Instant.now();
     }
@@ -64,6 +68,7 @@ public class OutboxMessage {
     public String getRoutingKey() { return routingKey; }
     public String getPayload() { return payload; }
     public String getCorrelationId() { return correlationId; }
+    public Map<String, String> getTraceContext() { return traceContext; }
     public OutboxStatus getStatus() { return status; }
     public int getAttempts() { return attempts; }
     public String getLastError() { return lastError; }

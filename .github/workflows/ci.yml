@@ -1,0 +1,168 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Um push novo cancela a execução anterior da mesma branch
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.29.0 git /repo --redact --no-banner
+
+  java:
+    name: Microsserviços (Java)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # Inclui os testes de integração: o runner tem Docker para o Testcontainers
+      - run: sh ./mvnw -B -ntp verify
+      - uses: actions/upload-artifact@v5
+        with:
+          name: java-analysis
+          path: |
+            */target/classes
+            */target/test-classes
+            */target/site/jacoco
+          retention-days: 1
+
+  node:
+    name: Node (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: bff
+            checks: npm run lint && npm run format:check && npm run build
+          - project: frontends
+            checks: npm run lint && npm run format:check && npm run typecheck && npm run build
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+      - run: npm ci
+      - run: ${{ matrix.checks }}
+      - run: npm run test:cov
+      - run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.project }}-coverage
+          path: ${{ matrix.project }}/coverage
+          retention-days: 1
+
+  helm:
+    name: Kubernetes (Helm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+      - name: Lint e validação contra o schema do Kubernetes
+        run: |
+          set -o pipefail
+          for values in local aws; do
+            helm lint deploy/helm/loyalty-hub -f "deploy/helm/loyalty-hub/values-$values.yaml" \
+              --set-file keycloak.realm=infra/keycloak/loyalty-realm.json
+            helm template loyalty deploy/helm/loyalty-hub -f "deploy/helm/loyalty-hub/values-$values.yaml" \
+              --set-file keycloak.realm=infra/keycloak/loyalty-realm.json \
+              | docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -ignore-missing-schemas
+          done
+
+  sonar:
+    name: SonarQube
+    needs: [java, node]
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v6
+        with:
+          name: java-analysis
+      - uses: actions/download-artifact@v6
+        with:
+          name: bff-coverage
+          path: bff/coverage
+      - uses: actions/download-artifact@v6
+        with:
+          name: frontends-coverage
+          path: frontends/coverage
+      # Sem o token (forks ou antes da configuração), o passo é pulado e o CI continua verde
+      - if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
+
+  images:
+    name: Imagem ${{ matrix.image }}
+    needs: [secrets, java, node, helm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: accrual-service, context: ., args: SERVICE=accrual-service }
+          - { image: ledger-service, context: ., args: SERVICE=ledger-service }
+          - { image: rewards-service, context: ., args: SERVICE=rewards-service }
+          - { image: notification-service, context: ., args: SERVICE=notification-service }
+          - { image: api-gateway, context: ., args: SERVICE=api-gateway }
+          - { image: bff, context: bff, args: '' }
+          - { image: web-shell, context: frontends, args: APP=shell }
+          - { image: web-account, context: frontends, args: APP=account }
+          - { image: web-partner, context: frontends, args: APP=partner }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          build-args: ${{ matrix.args }}
+          load: true
+          tags: local/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      - name: Vulnerabilidades críticas com correção disponível
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" \
+            aquasec/trivy:0.67.2 image --ignorefile /ignore.yaml --scanners vuln \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 "local/${{ matrix.image }}:${{ github.sha }}"
+      - name: Publicar no GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}/$IMAGE"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$GITHUB_SHA" latest; do
+            docker tag "local/$IMAGE:$GITHUB_SHA" "$repository:$tag"
+            docker push "$repository:$tag"
+          done

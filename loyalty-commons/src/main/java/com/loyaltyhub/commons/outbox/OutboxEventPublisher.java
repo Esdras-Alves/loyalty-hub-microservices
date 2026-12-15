@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyhub.commons.events.DomainEvent;
 import com.loyaltyhub.commons.events.RoutingKey;
 import com.loyaltyhub.commons.messaging.CorrelationId;
+import com.loyaltyhub.commons.observability.TraceContext;
 import org.slf4j.MDC;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,10 +19,12 @@ public class OutboxEventPublisher {
 
     private final MongoTemplate mongoTemplate;
     private final ObjectMapper objectMapper;
+    private final TraceContext traceContext;
 
-    public OutboxEventPublisher(MongoTemplate mongoTemplate, ObjectMapper objectMapper) {
+    public OutboxEventPublisher(MongoTemplate mongoTemplate, ObjectMapper objectMapper, TraceContext traceContext) {
         this.mongoTemplate = mongoTemplate;
         this.objectMapper = objectMapper;
+        this.traceContext = traceContext;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -31,7 +34,8 @@ public class OutboxEventPublisher {
                 event.getClass().getName(),
                 routingKeyOf(event),
                 toJson(event),
-                MDC.get(CorrelationId.MDC_KEY));
+                MDC.get(CorrelationId.MDC_KEY),
+                traceContext.capture());
         mongoTemplate.insert(message);
     }
 

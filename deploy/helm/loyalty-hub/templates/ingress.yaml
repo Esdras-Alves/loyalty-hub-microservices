@@ -1,0 +1,46 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "loyalty.labels" (dict "root" . "name" "ingress") | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    # Só os prefixos públicos: /actuator do gateway não sai do cluster
+    - host: {{ include "loyalty.host" .Values.urls.api }}
+      http:
+        paths:
+          {{- range list "/api" "/bff" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service: { name: api-gateway, port: { name: http } }
+          {{- end }}
+    {{- if .Values.web.enabled }}
+    {{- range $app := list "shell" "account" "partner" }}
+    - host: {{ include "loyalty.host" (get $.Values.urls $app) }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web-{{ $app }}, port: { name: http } }
+    {{- end }}
+    {{- end }}
+    {{- if .Values.demoInfra.enabled }}
+    - host: {{ include "loyalty.host" .Values.oauth2.issuer }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: keycloak, port: { name: http } }
+    {{- end }}

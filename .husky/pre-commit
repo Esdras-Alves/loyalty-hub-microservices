@@ -1,0 +1,8 @@
+# Sem npx: no Windows ele depende de bash, que o Git do GitHub Desktop não traz.
+# O husky já coloca node_modules/.bin no PATH.
+lint-staged
+
+# O CI sempre procura segredos; aqui só roda se o gitleaks estiver instalado.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner
+fi

@@ -19,8 +19,9 @@ RUN ./mvnw -B -q -pl ${SERVICE} -am package -DskipTests \
     && cp ${SERVICE}/target/${SERVICE}-*.jar /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S app && adduser -S app -G app
-USER app
+# UID numérico: o Kubernetes só confirma runAsNonRoot assim
+RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
+USER 10001
 WORKDIR /app
 COPY --from=build /workspace/app.jar app.jar
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"

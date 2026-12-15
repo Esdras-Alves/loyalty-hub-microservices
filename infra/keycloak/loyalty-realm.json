@@ -4,7 +4,7 @@
   "enabled": true,
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
-  "sslRequired": "external",
+  "sslRequired": "none",
   "accessTokenLifespan": 900,
   "roles": {
     "realm": [

@@ -1,0 +1,198 @@
+{{- if and .Values.demoInfra.enabled (not .Values.secrets.existingSecret) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "loyalty.secretName" . }}
+stringData:
+  rabbitmq-username: loyalty
+  rabbitmq-password: loyalty
+  keycloak-admin: admin
+  {{- range $name, $svc := .Values.services }}
+  {{- if $svc.data }}
+  mongodb-uri-{{ $name }}: mongodb://mongo:27017/loyalty_{{ trimSuffix "-service" $name }}?directConnection=true
+  {{- end }}
+  {{- end }}
+{{- end }}
+{{- if .Values.demoInfra.enabled }}
+{{- $mongo := dict "root" . "name" "mongo" }}
+{{- $rabbit := dict "root" . "name" "rabbitmq" }}
+{{- $keycloak := dict "root" . "name" "keycloak" }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+  labels: {{- include "loyalty.labels" $mongo | nindent 4 }}
+spec:
+  serviceName: mongo
+  selector:
+    matchLabels: {{- include "loyalty.selector" $mongo | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "loyalty.labels" $mongo | nindent 8 }}
+        loyalty-hub/tier: data
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mongo
+          image: mongo:7.0
+          args: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - { name: mongo, containerPort: 27017 }
+          readinessProbe:
+            # Cria o replica set (necessário para transações) e só fica pronto como primário
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - |
+                  try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}) }
+                  if (!db.hello().isWritablePrimary) quit(1)
+            timeoutSeconds: 15
+            failureThreshold: 12
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 640Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data/db }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  labels: {{- include "loyalty.labels" $mongo | nindent 4 }}
+spec:
+  selector: {{- include "loyalty.selector" $mongo | nindent 4 }}
+  ports:
+    - { name: mongo, port: 27017 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  labels: {{- include "loyalty.labels" $rabbit | nindent 4 }}
+spec:
+  serviceName: rabbitmq
+  selector:
+    matchLabels: {{- include "loyalty.selector" $rabbit | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "loyalty.labels" $rabbit | nindent 8 }}
+        loyalty-hub/tier: data
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management-alpine
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef: { name: {{ include "loyalty.secretName" . }}, key: rabbitmq-username }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef: { name: {{ include "loyalty.secretName" . }}, key: rabbitmq-password }
+          ports:
+            - { name: amqp, containerPort: 5672 }
+          readinessProbe:
+            exec:
+              command: [rabbitmq-diagnostics, -q, check_port_connectivity]
+            initialDelaySeconds: 10
+            timeoutSeconds: 15
+            failureThreshold: 12
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  labels: {{- include "loyalty.labels" $rabbit | nindent 4 }}
+spec:
+  selector: {{- include "loyalty.selector" $rabbit | nindent 4 }}
+  ports:
+    - { name: amqp, port: 5672 }
+---
+# O realm vem do mesmo arquivo do Docker Compose, trocando os endereços dos micro-frontends
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm
+  labels: {{- include "loyalty.labels" $keycloak | nindent 4 }}
+data:
+  loyalty-realm.json: |
+    {{- required "use --set-file keycloak.realm=infra/keycloak/loyalty-realm.json" .Values.keycloak.realm
+        | replace "http://localhost:5180" .Values.urls.shell
+        | replace "http://localhost:5181" .Values.urls.account
+        | replace "http://localhost:5182" .Values.urls.partner
+        | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels: {{- include "loyalty.labels" $keycloak | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "loyalty.selector" $keycloak | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "loyalty.labels" $keycloak | nindent 8 }}
+        loyalty-hub/tier: identity
+      annotations:
+        # Realm alterado recria o pod, que importa a versão nova
+        checksum/realm: {{ sha256sum .Values.keycloak.realm }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.4
+          args: ["start-dev", "--import-realm"]
+          env:
+            - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ include "loyalty.secretName" . }}, key: keycloak-admin }
+            - { name: KC_HOSTNAME, value: {{ .Values.oauth2.issuer | replace "/realms/loyalty" "" | quote }} }
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true" }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+            - { name: JAVA_OPTS_KC_HEAP, value: "-XX:InitialRAMPercentage=5 -Xmx384m" }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 9000 }
+          readinessProbe:
+            httpGet: { path: /health/ready, port: management }
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }
+      volumes:
+        - { name: realm, configMap: { name: keycloak-realm } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels: {{- include "loyalty.labels" $keycloak | nindent 4 }}
+spec:
+  selector: {{- include "loyalty.selector" $keycloak | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+{{- end }}

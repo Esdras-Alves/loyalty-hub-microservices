@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: accrual-service
+  config:
+    import: classpath:loyalty-observability.yml
   data:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/loyalty_accrual?directConnection=true}
@@ -31,20 +33,6 @@ spring:
           multiplier: 2.0
           max-interval: 5s
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics
-  endpoint:
-    health:
-      probes:
-        enabled: true
-
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
-
-logging:
-  pattern:
-    level: "%5p [%X{correlationId:-}]"

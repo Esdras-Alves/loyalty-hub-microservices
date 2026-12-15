@@ -4,7 +4,9 @@ Plataforma de **programa de fidelidade** orientada a eventos: parceiros registra
 
 Projeto de portfólio com o foco que sistemas de fidelidade reais exigem: **microsserviços Java/Spring Boot**, **mensageria assíncrona com RabbitMQ**, **MongoDB**, **segurança com Keycloak (OAuth2/JWT)**, **API Gateway**, **BFF em NestJS**, **micro-frontends em React** e **confiabilidade**. Isso inclui não perder nem duplicar pontos quando algo falha.
 
-> **Status:** fases 1 (back-end orientado a eventos), 2 (segurança, gateway e BFF) e 3 (micro-frontends) concluídas. Próxima fase no [roadmap](#roadmap).
+[![CI](https://github.com/Esdras-Alves/loyalty-hub-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/Esdras-Alves/loyalty-hub-microservices/actions/workflows/ci.yml)
+
+![Tela Minha Conta, com saldo, extrato e resgates](docs/images/minha-conta.jpg)
 
 ## Arquitetura
 
@@ -140,6 +142,81 @@ O código fica em [`frontends/`](frontends), um workspace npm com três aplicaç
 - **Resgate assíncrono na tela:** a API responde `PENDING`, e a interface acompanha até `CONFIRMED` ou `REJECTED`.
 - **Suporte:** toda mensagem de erro da API traz o correlation id, o mesmo que aparece nos logs do back-end.
 
+## Observabilidade
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+| Ferramenta | Onde | O que mostra |
+|---|---|---|
+| **Jaeger** | http://localhost:16686 | Traces OpenTelemetry. Busque em `api-gateway` pela tag `correlation.id=<id>` |
+| **Grafana** | http://localhost:3001 | Painel com tráfego, latência p95, erros, filas e outbox |
+| **Prometheus** | http://localhost:9090/alerts | Métricas e 6 alertas, com a ação recomendada nos que dependem de intervenção |
+
+Um resgate é **um único trace**, do gateway à notificação, mesmo passando por três trocas de mensagem:
+
+![Trace de um resgate no Jaeger](docs/images/trace-resgate.jpg)
+
+Com o padrão outbox, quem publica o evento é um processo agendado, e o trace terminaria no commit. Por isso o contexto W3C (`traceparent`) é gravado junto com o evento e restaurado na publicação ([`TraceContext`](loyalty-commons/src/main/java/com/loyaltyhub/commons/observability/TraceContext.java)).
+
+Os dados saem em OTLP, o protocolo padrão do OpenTelemetry. Para usar Dynatrace, Datadog ou outro backend, basta apontar o endpoint para um OpenTelemetry Collector.
+
+## Kubernetes
+
+O chart em [`deploy/helm/loyalty-hub`](deploy/helm/loyalty-hub) atende dois ambientes:
+
+| | `values-local.yaml` | `values-aws.yaml` |
+|---|---|---|
+| Cluster | kind, k3d, k3s ou Docker Desktop | EKS, com Ingress pelo ALB |
+| MongoDB, RabbitMQ e Keycloak | no cluster, só para demonstração | gerenciados (Atlas, Amazon MQ) e externos |
+| Micro-frontends | nginx no cluster | S3 + CloudFront |
+| Segredos | valores de demonstração | `Secret` existente (ex.: External Secrets) |
+| Réplicas | 1 | HPA de 2 a 6, com PodDisruptionBudget |
+
+- **Segurança:** containers sem root, sistema de arquivos somente leitura, sem *capabilities* e sem token da API do Kubernetes. As `NetworkPolicy` negam tudo por padrão: só o gateway e o BFF chamam os microsserviços, e só os microsserviços chegam ao banco e ao broker.
+- **Deploy sem queda:** `maxUnavailable: 0`, readiness e uma pausa antes do desligamento.
+- O `/actuator` não é publicado no Ingress.
+
+Exemplo com k3d, depois de `docker compose build`:
+
+```bash
+k3d cluster create loyalty -p "8088:80@loadbalancer"
+k3d image import -c loyalty $(docker compose config --images | grep loyalty-hub-)
+
+helm upgrade --install loyalty deploy/helm/loyalty-hub -n loyalty --create-namespace \
+  -f deploy/helm/loyalty-hub/values-local.yaml \
+  --set-file keycloak.realm=infra/keycloak/loyalty-realm.json --wait --timeout 8m
+```
+
+O portal fica em http://loyalty.localhost:8088.
+
+> **O que foi testado:** a instalação local, num k3s, com o fluxo completo de compra e resgate, login no portal, bloqueios de rede e atualização do gateway e do BFF sob tráfego. A configuração da AWS foi validada contra o schema do Kubernetes, mas não foi aplicada numa conta real.
+
+## CI/CD e qualidade
+
+| Etapa | GitHub Actions | GitLab CI |
+|---|---|---|
+| Segredos no histórico (**gitleaks**) | ✅ | ✅ |
+| Testes Java (com Testcontainers), BFF e front | ✅ | ✅ |
+| ESLint, Prettier, TypeScript e `npm audit` | ✅ | ✅ |
+| Chart: `helm lint` | ✅ | ✅ |
+| Chart: schema do Kubernetes (kubeconform) | ✅ | — |
+| **SonarQube** (se `SONAR_TOKEN` existir) | ✅ | ✅ |
+| Imagens | GHCR, barradas por falha crítica (**Trivy**) | ECR |
+| Entrega | — | EKS (Helm), S3 e CloudFront, com aprovação manual |
+
+As exceções do Trivy ficam em [`.trivyignore.yaml`](.trivyignore.yaml), cada uma com justificativa e prazo. No GitLab, o acesso à AWS usa OIDC, sem chaves guardadas. Os jobs de AWS só aparecem com `AWS_ROLE_ARN` configurada.
+
+**Hooks de commit** (Husky): `npm install` na raiz, no `bff` e em `frontends`. O commit passa por ESLint e Prettier nos arquivos alterados e exige mensagem no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br).
+
+**SonarQube local:** suba com `docker run -d -p 9000:9000 sonarqube:community`, gere um token e, depois dos testes com cobertura, rode:
+
+```bash
+docker run --rm -e SONAR_HOST_URL=http://host.docker.internal:9000 -e SONAR_TOKEN=<token> \
+  -v "$PWD:/usr/src" sonarsource/sonar-scanner-cli:11
+```
+
 ## Decisões técnicas
 
 | Problema | Solução |
@@ -158,6 +235,8 @@ O código fica em [`frontends/`](frontends), um workspace npm com três aplicaç
 | Navegador usando um remoto antigo depois do deploy | `remoteEntry.js` é sempre revalidado (`no-cache`). Os demais arquivos têm hash no nome e cache permanente. |
 | Token vencido no meio do uso | O cliente HTTP renova o token e repete a chamada **uma vez**, com o mesmo correlation id. Se falhar, volta ao login. |
 | Rastrear uma jornada entre vários serviços em produção | **Correlation id** gerado no gateway e propagado para BFF, MDC, outbox, header AMQP e consumidores. Aparece em todas as linhas de log. |
+| O trace se perde no outbox, porque quem publica é um processo agendado | O `traceparent` é gravado com o evento e restaurado na publicação. A jornada inteira fica em **um trace**. |
+| O Kubernetes cria `RABBITMQ_PORT=tcp://...` para um Service chamado `rabbitmq` e sobrescreve a configuração | `enableServiceLinks: false` nos pods. |
 | Erros de API inconsistentes | **Problem Details (RFC 9457)** com `code` estável para o front-end. |
 
 ## Stack
@@ -171,8 +250,10 @@ O código fica em [`frontends/`](frontends), um workspace npm com três aplicaç
 - **RabbitMQ 3.13** (topic exchange, DLX/DLQ, publisher confirms)
 - **springdoc-openapi** (Swagger UI com botão *Authorize* em cada serviço)
 - Testes: **JUnit 5, Mockito, AssertJ, Spring Security Test, Testcontainers, Awaitility, JaCoCo, Jest, Supertest, React Testing Library**
-- Qualidade no BFF e no front: **ESLint** (typescript-eslint, regras com tipos, acessibilidade com jsx-a11y) e **Prettier**
-- **Docker** (imagens multi-stage, usuário não-root) e **Docker Compose**
+- Qualidade: **ESLint** (typescript-eslint, regras com tipos, acessibilidade com jsx-a11y), **Prettier**, **Husky**, lint-staged, commitlint, **SonarQube**, **gitleaks** e **Trivy**
+- Observabilidade: **OpenTelemetry**, Micrometer, **Jaeger**, **Prometheus** e **Grafana**
+- **Docker** (imagens multi-stage, usuário não-root), **Docker Compose**, **Kubernetes** e **Helm**
+- **GitHub Actions** e **GitLab CI**
 
 ## Como rodar
 
@@ -251,7 +332,7 @@ curl -i localhost:8080/api/v1/accounts/bia -H "Authorization: Bearer $TOKEN"
 
 ```bash
 ./mvnw verify                          # Java: unitários, segurança e integração
-cd bff && npm test && npm run test:e2e  # BFF: Jest e Supertest
+cd bff && npm run test:cov              # BFF: Jest e Supertest, com cobertura
 cd bff && npm run lint                  # ESLint + Prettier
 cd frontends && npm test                # Micro-frontends: Jest + React Testing Library
 cd frontends && npm run lint && npm run typecheck
@@ -269,6 +350,8 @@ cd frontends && npm run lint && npm run typecheck
 
 | Sintoma | Onde olhar | Ação |
 |---|---|---|
+| Cliente informa o código de um erro | Jaeger: serviço `api-gateway`, tag `correlation.id=<código>` | O trace mostra em qual serviço e etapa a jornada parou. |
+| Alerta `OutboxAtrasado` | Grafana → "Eventos pendentes no outbox" e conexão com o RabbitMQ | Nada se perde: o relay publica tudo quando o broker volta. |
 | Cliente diz que não recebeu pontos | `GET /purchases?customerId=` no accrual. Depois a coleção `outbox` do accrual (`status`, `lastError`) | Se o outbox estiver `FAILED`, corrigir a causa e voltar o `status` para `PENDING`: o relay republica e o ledger ignora duplicatas. |
 | Mensagens acumulando em `*.dlq` | RabbitMQ Management → fila `.dlq` → *Get messages* (header `x-death` mostra o motivo) | Corrigir a causa e mover as mensagens de volta para a fila original (*Move messages*/shovel). O processamento é idempotente. |
 | Resgate preso em `PENDING` | Buscar o `redemptionId` nos logs e seguir o `correlationId` por todos os serviços | Verificar `ledger.redemption-requested(.dlq)` e o outbox do ledger. |
@@ -284,4 +367,5 @@ cd frontends && npm run lint && npm run typecheck
 - [x] **Fase 1:** microsserviços, RabbitMQ (outbox, idempotência, DLQ), MongoDB, Docker Compose e testes
 - [x] **Fase 2:** Keycloak (OAuth2/JWT, papéis de cliente, parceiro e admin), Spring Cloud Gateway e BFF em **NestJS + TypeScript** (Jest + Supertest, ESLint + Prettier)
 - [x] **Fase 3:** **micro-frontends React + TypeScript** (Module Federation): shell, "Minha Conta" e "Portal do Parceiro" (Jest + React Testing Library)
-- [ ] **Fase 4:** Kubernetes com **Helm**, CI (GitHub Actions + `.gitlab-ci.yml`), SonarQube, gitleaks, Husky e observabilidade com OpenTelemetry
+- [x] **Fase 4:** Kubernetes com **Helm**, CI/CD (GitHub Actions e GitLab CI), SonarQube, gitleaks, Trivy, Husky e observabilidade com **OpenTelemetry**
+- [ ] Migrar para o **Spring Boot 4** (a linha 3.5 já não recebe todas as correções do Spring Framework)

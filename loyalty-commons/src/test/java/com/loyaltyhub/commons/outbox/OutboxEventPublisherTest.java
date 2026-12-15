@@ -6,6 +6,7 @@ import com.loyaltyhub.commons.events.DomainEvent;
 import com.loyaltyhub.commons.events.LoyaltyTopology;
 import com.loyaltyhub.commons.events.PurchaseRegistered;
 import com.loyaltyhub.commons.messaging.CorrelationId;
+import com.loyaltyhub.commons.observability.TraceContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -25,7 +26,8 @@ class OutboxEventPublisherTest {
 
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
     private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
-    private final OutboxEventPublisher publisher = new OutboxEventPublisher(mongoTemplate, objectMapper);
+    private final OutboxEventPublisher publisher =
+            new OutboxEventPublisher(mongoTemplate, objectMapper, TraceContext.disabled());
 
     @AfterEach
     void clearMdc() {
@@ -68,7 +70,7 @@ class OutboxEventPublisherTest {
 
     @Test
     void failedAttemptsEventuallyMarkMessageAsFailed() {
-        OutboxMessage message = new OutboxMessage("id", "type", "rk", "{}", null);
+        OutboxMessage message = new OutboxMessage("id", "type", "rk", "{}", null, null);
 
         message.markAttemptFailed("broker down", 2);
         assertThat(message.getStatus()).isEqualTo(OutboxStatus.PENDING);

@@ -2,6 +2,7 @@ package com.loyaltyhub.commons.outbox;
 
 import com.loyaltyhub.commons.events.LoyaltyTopology;
 import com.loyaltyhub.commons.messaging.CorrelationId;
+import com.loyaltyhub.commons.observability.TraceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
@@ -29,12 +30,15 @@ public class OutboxRelay {
 
     private final MongoTemplate mongoTemplate;
     private final RabbitTemplate rabbitTemplate;
+    private final TraceContext traceContext;
     private final int batchSize;
     private final int maxAttempts;
 
-    public OutboxRelay(MongoTemplate mongoTemplate, RabbitTemplate rabbitTemplate, int batchSize, int maxAttempts) {
+    public OutboxRelay(MongoTemplate mongoTemplate, RabbitTemplate rabbitTemplate, TraceContext traceContext,
+                       int batchSize, int maxAttempts) {
         this.mongoTemplate = mongoTemplate;
         this.rabbitTemplate = rabbitTemplate;
+        this.traceContext = traceContext;
         this.batchSize = batchSize;
         this.maxAttempts = maxAttempts;
     }
@@ -48,7 +52,7 @@ public class OutboxRelay {
 
         for (OutboxMessage message : pending) {
             try {
-                send(message);
+                traceContext.resume(message.getTraceContext(), "outbox publish", () -> send(message));
                 message.markPublished();
                 mongoTemplate.save(message);
             } catch (Exception e) {

@@ -1,0 +1,100 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $instance := dict "app.kubernetes.io/instance" .Release.Name }}
+# Nada entra por padrão; abaixo, só os caminhos que a arquitetura usa.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $instance | nindent 6 }}
+  policyTypes: [Ingress]
+---
+# Borda: gateway, micro-frontends e Keycloak recebem tráfego do Ingress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-from-ingress
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $instance | nindent 6 }}
+    matchExpressions:
+      - { key: loyalty-hub/tier, operator: In, values: [edge, web, identity] }
+  policyTypes: [Ingress]
+  ingress:
+    {{- if .Values.networkPolicy.ingressNamespace }}
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }} }
+    {{- else }}
+    - {}
+    {{- end }}
+---
+# Microsserviços e BFF: só o gateway e o BFF chamam
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-from-edge
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $instance | nindent 6 }}
+    matchExpressions:
+      - { key: loyalty-hub/tier, operator: In, values: [service, bff] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $instance | nindent 14 }}
+            matchExpressions:
+              - { key: loyalty-hub/tier, operator: In, values: [edge, bff] }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-from-monitoring
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $instance | nindent 6 }}
+    matchExpressions:
+      - { key: loyalty-hub/tier, operator: In, values: [edge, service] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ .Values.networkPolicy.monitoringNamespace }} }
+{{- if .Values.demoInfra.enabled }}
+---
+# Banco e broker: só os microsserviços
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-data
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $instance | nindent 6 }}
+      loyalty-hub/tier: data
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $instance | nindent 14 }}
+              loyalty-hub/tier: service
+---
+# Chaves públicas do Keycloak para quem valida tokens
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-identity
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $instance | nindent 6 }}
+      loyalty-hub/tier: identity
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $instance | nindent 14 }}
+            matchExpressions:
+              - { key: loyalty-hub/tier, operator: In, values: [edge, service, bff] }
+{{- end }}
+{{- end }}

@@ -25,7 +25,8 @@ import org.springframework.security.web.SecurityFilterChain;
 public class LoyaltySecurityAutoConfiguration {
 
     private static final String[] ALWAYS_PUBLIC = {
-            "/actuator/health/**", "/actuator/info",
+            // Métricas sem dados de clientes; o Ingress não expõe /actuator para fora do cluster.
+            "/actuator/health/**", "/actuator/info", "/actuator/prometheus",
             "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error"
     };
 

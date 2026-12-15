@@ -2,6 +2,7 @@ package com.loyaltyhub.commons.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyhub.commons.inbox.IdempotencyGuard;
+import com.loyaltyhub.commons.observability.TraceContext;
 import com.loyaltyhub.commons.outbox.OutboxEventPublisher;
 import com.loyaltyhub.commons.outbox.OutboxRelay;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -38,8 +39,9 @@ public class LoyaltyPersistenceAutoConfiguration {
     }
 
     @Bean
-    OutboxEventPublisher outboxEventPublisher(MongoTemplate mongoTemplate, ObjectMapper objectMapper) {
-        return new OutboxEventPublisher(mongoTemplate, objectMapper);
+    OutboxEventPublisher outboxEventPublisher(MongoTemplate mongoTemplate, ObjectMapper objectMapper,
+                                              TraceContext traceContext) {
+        return new OutboxEventPublisher(mongoTemplate, objectMapper, traceContext);
     }
 
     @Bean
@@ -50,9 +52,9 @@ public class LoyaltyPersistenceAutoConfiguration {
     @Bean
     @ConditionalOnBean(RabbitTemplate.class)
     @ConditionalOnProperty(name = "loyalty.outbox.relay-enabled", havingValue = "true", matchIfMissing = true)
-    OutboxRelay outboxRelay(MongoTemplate mongoTemplate, RabbitTemplate rabbitTemplate,
+    OutboxRelay outboxRelay(MongoTemplate mongoTemplate, RabbitTemplate rabbitTemplate, TraceContext traceContext,
                             @Value("${loyalty.outbox.batch-size:100}") int batchSize,
                             @Value("${loyalty.outbox.max-attempts:20}") int maxAttempts) {
-        return new OutboxRelay(mongoTemplate, rabbitTemplate, batchSize, maxAttempts);
+        return new OutboxRelay(mongoTemplate, rabbitTemplate, traceContext, batchSize, maxAttempts);
     }
 }

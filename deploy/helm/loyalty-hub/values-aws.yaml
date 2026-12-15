@@ -1,0 +1,47 @@
+# EKS com serviços gerenciados: ECR, MongoDB Atlas, Amazon MQ (RabbitMQ), Keycloak externo
+# e micro-frontends em S3 + CloudFront. Domínios e conta são exemplos.
+image:
+  prefix: 000000000000.dkr.ecr.us-east-1.amazonaws.com/loyalty-hub/
+
+urls:
+  shell: https://app.loyalty.example.com
+  account: https://account.loyalty.example.com
+  partner: https://partner.loyalty.example.com
+  api: https://api.loyalty.example.com
+
+oauth2:
+  issuer: https://auth.loyalty.example.com/realms/loyalty
+  jwksUri: https://auth.loyalty.example.com/realms/loyalty/protocol/openid-connect/certs
+
+secrets:
+  existingSecret: loyalty-hub
+
+rabbitmq:
+  host: rabbitmq.loyalty.example.com
+  port: 5671
+  ssl: true
+
+tracing:
+  enabled: true
+  endpoint: http://otel-collector.monitoring:4318
+
+autoscaling:
+  enabled: true
+
+web:
+  enabled: false
+
+ingress:
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+
+networkPolicy:
+  # O ALB chega pela rede da VPC, não por um pod
+  ingressNamespace: ""
+
+serviceMonitor:
+  enabled: true
