@@ -1,7 +1,5 @@
 package com.loyaltyhub.rewards;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyhub.commons.events.LoyaltyTopology;
 import com.loyaltyhub.commons.events.PointsDebitRejected;
 import com.loyaltyhub.commons.events.PointsDebited;
@@ -12,17 +10,19 @@ import com.loyaltyhub.rewards.redemption.RedemptionStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.containers.RabbitMQContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mongodb.MongoDBContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 
@@ -44,7 +44,7 @@ class RewardsIntegrationTest {
 
     @Container
     @ServiceConnection
-    static MongoDBContainer mongo = new MongoDBContainer("mongo:7.0");
+    static MongoDBContainer mongo = new MongoDBContainer("mongo:7.0").withReplicaSet();
 
     @Container
     @ServiceConnection
@@ -53,7 +53,7 @@ class RewardsIntegrationTest {
     @Autowired
     private MockMvc mvc;
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper jsonMapper;
     @Autowired
     private RabbitTemplate rabbitTemplate;
     @Autowired
@@ -99,8 +99,8 @@ class RewardsIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andReturn().getResponse().getContentAsString();
-        JsonNode json = objectMapper.readTree(response);
-        return json.get("id").asText();
+        JsonNode json = jsonMapper.readTree(response);
+        return json.get("id").asString();
     }
 
     private static JwtRequestPostProcessor customer(String username) {

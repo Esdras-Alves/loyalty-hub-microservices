@@ -11,7 +11,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration;
+import org.springframework.boot.data.mongodb.autoconfigure.DataMongoAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.server.observation.DefaultServerRequestObservationConvention;
@@ -19,7 +19,7 @@ import org.springframework.http.server.observation.ServerRequestObservationConte
 import org.springframework.http.server.observation.ServerRequestObservationConvention;
 
 /** Traces (OpenTelemetry) e métricas comuns a todos os microsserviços. */
-@AutoConfiguration(after = MongoDataAutoConfiguration.class)
+@AutoConfiguration(after = DataMongoAutoConfiguration.class)
 public class LoyaltyObservabilityAutoConfiguration {
 
     @Bean

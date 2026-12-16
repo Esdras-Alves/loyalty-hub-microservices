@@ -6,10 +6,14 @@ spring:
     name: accrual-service
   config:
     import: classpath:loyalty-observability.yml
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/loyalty_accrual?directConnection=true}
   data:
     mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/loyalty_accrual?directConnection=true}
       auto-index-creation: true
+      # Valores monetários como número no banco, não como texto
+      representation:
+        big-decimal: decimal128
   security:
     oauth2:
       resourceserver:
@@ -28,7 +32,8 @@ spring:
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
+          # Além da primeira entrega: 3 tentativas no total
+          max-retries: 2
           initial-interval: 500ms
           multiplier: 2.0
           max-interval: 5s

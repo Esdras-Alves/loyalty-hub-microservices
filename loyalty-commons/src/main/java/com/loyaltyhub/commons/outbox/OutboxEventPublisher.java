@@ -1,7 +1,5 @@
 package com.loyaltyhub.commons.outbox;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyhub.commons.events.DomainEvent;
 import com.loyaltyhub.commons.events.RoutingKey;
 import com.loyaltyhub.commons.messaging.CorrelationId;
@@ -10,6 +8,8 @@ import org.slf4j.MDC;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Ponto único para os serviços publicarem eventos. Exige uma transação ativa
@@ -18,12 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class OutboxEventPublisher {
 
     private final MongoTemplate mongoTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final TraceContext traceContext;
 
-    public OutboxEventPublisher(MongoTemplate mongoTemplate, ObjectMapper objectMapper, TraceContext traceContext) {
+    public OutboxEventPublisher(MongoTemplate mongoTemplate, JsonMapper jsonMapper, TraceContext traceContext) {
         this.mongoTemplate = mongoTemplate;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.traceContext = traceContext;
     }
 
@@ -50,8 +50,8 @@ public class OutboxEventPublisher {
 
     private String toJson(DomainEvent event) {
         try {
-            return objectMapper.writeValueAsString(event);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.writeValueAsString(event);
+        } catch (JacksonException e) {
             throw new IllegalStateException("Falha ao serializar evento " + event.eventId(), e);
         }
     }

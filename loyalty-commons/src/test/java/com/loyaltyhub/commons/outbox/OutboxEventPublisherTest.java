@@ -1,7 +1,5 @@
 package com.loyaltyhub.commons.outbox;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.loyaltyhub.commons.events.DomainEvent;
 import com.loyaltyhub.commons.events.LoyaltyTopology;
 import com.loyaltyhub.commons.events.PurchaseRegistered;
@@ -12,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.MDC;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -25,9 +24,9 @@ import static org.mockito.Mockito.verify;
 class OutboxEventPublisherTest {
 
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-    private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final OutboxEventPublisher publisher =
-            new OutboxEventPublisher(mongoTemplate, objectMapper, TraceContext.disabled());
+            new OutboxEventPublisher(mongoTemplate, jsonMapper, TraceContext.disabled());
 
     @AfterEach
     void clearMdc() {

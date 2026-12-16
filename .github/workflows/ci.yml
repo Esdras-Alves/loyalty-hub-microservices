@@ -140,8 +140,8 @@ jobs:
           - { image: web-partner, context: frontends, args: APP=partner }
     steps:
       - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           build-args: ${{ matrix.args }}
@@ -151,8 +151,8 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
       - name: Vulnerabilidades críticas com correção disponível
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" \
-            aquasec/trivy:0.67.2 image --ignorefile /ignore.yaml --scanners vuln \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.67.2 image --scanners vuln \
             --severity CRITICAL --ignore-unfixed --exit-code 1 "local/${{ matrix.image }}:${{ github.sha }}"
       - name: Publicar no GitHub Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

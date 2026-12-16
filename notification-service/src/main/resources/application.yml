@@ -6,9 +6,10 @@ spring:
     name: notification-service
   config:
     import: classpath:loyalty-observability.yml
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/loyalty_notification?directConnection=true}
   data:
     mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/loyalty_notification?directConnection=true}
       auto-index-creation: true
   security:
     oauth2:
@@ -28,7 +29,8 @@ spring:
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
+          # Além da primeira entrega: 3 tentativas no total
+          max-retries: 2
           initial-interval: 500ms
           multiplier: 2.0
           max-interval: 5s

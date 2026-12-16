@@ -8,6 +8,8 @@ import io.micrometer.tracing.otel.bridge.OtelTracer;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -19,7 +21,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TraceContextTest {
 
-    private final io.opentelemetry.api.trace.Tracer otel = SdkTracerProvider.builder().build().get("test");
+    // Sem nenhum processador, o SDK devolve um tracer inerte, que não cria spans
+    private final io.opentelemetry.api.trace.Tracer otel = SdkTracerProvider.builder()
+            .addSpanProcessor(SimpleSpanProcessor.create(SpanExporter.composite()))
+            .build().get("test");
     private final Tracer tracer = new OtelTracer(otel, new OtelCurrentTraceContext(), event -> { });
     private final TraceContext traceContext = new TraceContext(tracer,
             new OtelPropagator(ContextPropagators.create(W3CTraceContextPropagator.getInstance()), otel));

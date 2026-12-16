@@ -1,6 +1,5 @@
 package com.loyaltyhub.commons.messaging;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyhub.commons.events.LoyaltyTopology;
 import org.slf4j.MDC;
 import org.springframework.amqp.core.DirectExchange;
@@ -8,14 +7,15 @@ import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
-import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.DefaultJacksonJavaTypeMapper;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration;
-import org.springframework.boot.autoconfigure.amqp.SimpleRabbitListenerContainerFactoryConfigurer;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration;
+import org.springframework.boot.rabbitmq.autoconfigure.SimpleRabbitListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Topologia base do RabbitMQ (exchange de eventos + DLX), conversão JSON dos eventos
@@ -35,10 +35,10 @@ public class LoyaltyMessagingAutoConfiguration {
     }
 
     @Bean
-    MessageConverter loyaltyMessageConverter(ObjectMapper objectMapper) {
-        DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
+    MessageConverter loyaltyMessageConverter(JsonMapper jsonMapper) {
+        DefaultJacksonJavaTypeMapper typeMapper = new DefaultJacksonJavaTypeMapper();
         typeMapper.setTrustedPackages("com.loyaltyhub.commons.events");
-        Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
+        JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter(jsonMapper);
         converter.setJavaTypeMapper(typeMapper);
         return converter;
     }

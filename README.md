@@ -206,7 +206,7 @@ O portal fica em http://loyalty.localhost:8088.
 | Imagens | GHCR, barradas por falha crítica (**Trivy**) | ECR |
 | Entrega | — | EKS (Helm), S3 e CloudFront, com aprovação manual |
 
-As exceções do Trivy ficam em [`.trivyignore.yaml`](.trivyignore.yaml), cada uma com justificativa e prazo. No GitLab, o acesso à AWS usa OIDC, sem chaves guardadas. Os jobs de AWS só aparecem com `AWS_ROLE_ARN` configurada.
+No GitLab, o acesso à AWS usa OIDC, sem chaves guardadas. Os jobs de AWS só aparecem com `AWS_ROLE_ARN` configurada.
 
 **Hooks de commit** (Husky): `npm install` na raiz, no `bff` e em `frontends`. O commit passa por ESLint e Prettier nos arquivos alterados e exige mensagem no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br).
 
@@ -241,7 +241,7 @@ docker run --rm -e SONAR_HOST_URL=http://host.docker.internal:9000 -e SONAR_TOKE
 
 ## Stack
 
-- **Java 21**, **Spring Boot 3.5** (Web, Data MongoDB, AMQP, Security, OAuth2 Resource Server, Validation, Actuator)
+- **Java 21**, **Spring Boot 4.2** (Web MVC, Data MongoDB, RabbitMQ, Security, OAuth2 Resource Server, Validation, Actuator)
 - **Spring Cloud Gateway** + **Resilience4j**
 - **Node.js 24**, **NestJS 11**, **TypeScript**, class-validator
 - **React 19**, **TypeScript**, **Vite 7**, **Module Federation 2**, React Router 7, TanStack Query, oidc-client-ts e **nginx**
@@ -249,7 +249,7 @@ docker run --rm -e SONAR_HOST_URL=http://host.docker.internal:9000 -e SONAR_TOKE
 - **MongoDB 7** (replica set para transações multi-documento)
 - **RabbitMQ 3.13** (topic exchange, DLX/DLQ, publisher confirms)
 - **springdoc-openapi** (Swagger UI com botão *Authorize* em cada serviço)
-- Testes: **JUnit 5, Mockito, AssertJ, Spring Security Test, Testcontainers, Awaitility, JaCoCo, Jest, Supertest, React Testing Library**
+- Testes: **JUnit 6, Mockito, AssertJ, Spring Security Test, Testcontainers, Awaitility, JaCoCo, Jest, Supertest, React Testing Library**
 - Qualidade: **ESLint** (typescript-eslint, regras com tipos, acessibilidade com jsx-a11y), **Prettier**, **Husky**, lint-staged, commitlint, **SonarQube**, **gitleaks** e **Trivy**
 - Observabilidade: **OpenTelemetry**, Micrometer, **Jaeger**, **Prometheus** e **Grafana**
 - **Docker** (imagens multi-stage, usuário não-root), **Docker Compose**, **Kubernetes** e **Helm**
@@ -368,4 +368,4 @@ cd frontends && npm run lint && npm run typecheck
 - [x] **Fase 2:** Keycloak (OAuth2/JWT, papéis de cliente, parceiro e admin), Spring Cloud Gateway e BFF em **NestJS + TypeScript** (Jest + Supertest, ESLint + Prettier)
 - [x] **Fase 3:** **micro-frontends React + TypeScript** (Module Federation): shell, "Minha Conta" e "Portal do Parceiro" (Jest + React Testing Library)
 - [x] **Fase 4:** Kubernetes com **Helm**, CI/CD (GitHub Actions e GitLab CI), SonarQube, gitleaks, Trivy, Husky e observabilidade com **OpenTelemetry**
-- [ ] Migrar para o **Spring Boot 4** (a linha 3.5 já não recebe todas as correções do Spring Framework)
+- [x] **Migração para o Spring Boot 4.2:** Spring Framework 7, Jackson 3 e Testcontainers 2, sem falhas críticas pendentes nas imagens

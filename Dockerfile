@@ -11,16 +11,18 @@ COPY ledger-service/pom.xml ledger-service/
 COPY rewards-service/pom.xml rewards-service/
 COPY notification-service/pom.xml notification-service/
 COPY api-gateway/pom.xml api-gateway/
-RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline -DskipTests || true
+# "sh": o mvnw não está marcado como executável no Git
+RUN sh ./mvnw -B -q dependency:go-offline -DskipTests || true
 
 COPY . .
 ARG SERVICE
-RUN ./mvnw -B -q -pl ${SERVICE} -am package -DskipTests \
+RUN sh ./mvnw -B -q -pl ${SERVICE} -am package -DskipTests \
     && cp ${SERVICE}/target/${SERVICE}-*.jar /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-alpine
 # UID numérico: o Kubernetes só confirma runAsNonRoot assim
-RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 USER 10001
 WORKDIR /app
 COPY --from=build /workspace/app.jar app.jar
